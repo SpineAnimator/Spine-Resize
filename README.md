@@ -43,3 +43,19 @@ When many characters live under one root and you switch them by visibility / ski
 ## License
 
 MIT · [SpineAnimator](https://github.com/SpineAnimator)
+
+## SYMBIOTYC Cloud — Documentation & Integration
+
+### Canonical Documentation
+- [Public API Wiki](https://github.com/SYMBIOTYC/CLOUD)
+- [Public Site](https://symbiotyc.github.io/CLOUD/)
+
+### Component Documentation
+- Public component-specific Spine-Resize sector Wiki page: **UNMAPPED** — the verified Spine-Resize technical audit is access-controlled; no public-safe sector page was verified.
+- Remediation owner: SpineAnimator product documentation
+- Remediation: publish or identify a public-safe Spine tooling sector page before marking this component compliant.
+
+### Ownership
+- Browser-local skeleton resize utility and bridge: this repository
+- Platform contracts: SYMBIOTYC/CLOUD
+- Cross-project inventory: SYMBIOTYC/Ecosystem-Registry
