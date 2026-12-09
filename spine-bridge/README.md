@@ -5,10 +5,10 @@
 Choose the direct installer for your operating system:
 
 - **Windows:** [Spine-Mask-Bridge-Windows.exe](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-Windows.exe) — double-click the EXE.
-- **macOS:** [Spine-Mask-Bridge-macOS.zip](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-macOS.zip) — extract and double-click **INSTALL.command**.
+- **macOS:** [Spine-Mask-Bridge-macOS.zip](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-macOS.zip) — extract and double-click **SpineMaskInstaller.app**.
 - **Linux:** [Spine-Mask-Bridge-Linux.tar.gz](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-Linux.tar.gz) — extract and double-click **INSTALL.desktop**.
 
-The installer is self-contained; Python and terminal commands are not required. It registers one least-privilege Native Messaging host used by both Spine Resize and Spine Mask Tool, downloads Chrome for Testing if needed, and opens a dedicated browser profile with the extension already loaded, with both Spine web tools open in separate tabs. It does not modify the user's normal Chrome profile.
+The installer app is self-contained; Python and terminal commands are not required. Users do not install the Chrome extension or Native Messaging agent separately. The app registers the least-privilege local host, loads the extension into an isolated Chrome for Testing profile, downloads the browser if needed, and opens both Spine web tools in separate tabs. It does not modify the user's normal Chrome profile.
 
 The first setup downloads Chrome for Testing and may take a few minutes. Keep the extracted installer folder until setup has completed. After installation, use the **Spine Mask + Resize** desktop shortcut to reopen the dedicated browser. macOS Gatekeeper or Windows SmartScreen may show the operating system's standard confirmation because the installers are not signed with a paid publisher certificate.
 
