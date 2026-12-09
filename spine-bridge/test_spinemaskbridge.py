@@ -281,6 +281,7 @@ class NativeBridgeTests(unittest.TestCase):
         self.assertEqual(mac["platform"],"Darwin")
         self.assertIn("multi-slot-clipping",mac["capabilities"])
         self.assertIn("weighted-clipping",mac["capabilities"])
+        self.assertIn("atlas-region-page-textures",mac["capabilities"])
         self.assertIn("verified-editor-open",mac["capabilities"])
         self.assertIn("originating-editor-open",mac["capabilities"])
         with patch.object(host.platform,"system",return_value="Linux"):
@@ -288,6 +289,7 @@ class NativeBridgeTests(unittest.TestCase):
         self.assertEqual(linux["platform"],"Linux")
         self.assertIn("multi-slot-clipping",linux["capabilities"])
         self.assertIn("weighted-clipping",linux["capabilities"])
+        self.assertIn("atlas-region-page-textures",linux["capabilities"])
         self.assertNotIn("verified-editor-open",linux["capabilities"])
         self.assertNotIn("originating-editor-open",linux["capabilities"])
         with patch.object(host.platform,"system",return_value="Windows"):
@@ -670,6 +672,58 @@ class SpineResizeAdapterTests(unittest.TestCase):
         self.assertEqual(project, self.project.resolve())
         self.assertEqual(method, "editor_recent_project")
 
+
+
+
+    def test_atlas_region_streams_only_its_page_texture_and_atlas_metadata(self):
+        skeleton = build_json()
+        skeleton["skins"][0]["attachments"]["original"]["face"]["path"] = (
+            "total win/editable/btn_again/fr"
+        )
+        self.project.write_text(json.dumps(skeleton), encoding="utf-8")
+        images = self.root / "images"
+        (images / "TOTAL_WIN.png").write_bytes(PNG + b"packed-atlas-page")
+        atlas = images / "total win.atlas"
+        atlas.write_text(
+            "TOTAL_WIN.png\n"
+            "size: 64, 64\n"
+            "format: RGBA8888\n"
+            "filter: Linear,Linear\n"
+            "repeat: none\n"
+            "fr\n"
+            "  rotate: false\n"
+            "  xy: 1, 2\n"
+            "  size: 10, 10\n"
+            "  orig: 10, 10\n"
+            "  offset: 0, 0\n",
+            encoding="utf-8",
+        )
+
+        opened = host._load_project(self.project, "test_fixture")
+        self.assertTrue(opened["open"])
+        names = {item["key"] for item in opened["files"]}
+        self.assertIn("skeleton.json", names)
+        self.assertIn("atlas/images/total win.atlas", names)
+        self.assertIn("images/TOTAL_WIN.png", names)
+        self.assertNotIn("images/face.png", names)
+        self.assertFalse(any("hotspot" in name for name in names))
+        self.assertFalse(any("future-glow" in name for name in names))
+
+        streamed = {}
+        for item in opened["files"]:
+            parts = []
+            offset = 0
+            while offset < item["size"]:
+                chunk = host.read_chunk({
+                    "session": opened["session"], "key": item["key"], "offset": offset
+                })
+                block = base64.b64decode(chunk["base64"])
+                self.assertEqual(chunk["offset"], offset)
+                parts.append(block)
+                offset += len(block)
+            streamed[item["key"]] = b"".join(parts)
+        self.assertEqual(streamed["images/TOTAL_WIN.png"], PNG + b"packed-atlas-page")
+        self.assertIn(b"fr\n", streamed["atlas/images/total win.atlas"])
 
 
 if __name__=="__main__":
