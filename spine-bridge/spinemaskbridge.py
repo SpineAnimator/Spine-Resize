@@ -1052,8 +1052,8 @@ def validate_weighted_clip_bone_ancestry(project, clip_slot, info):
             raise ValueError("WEIGHTED_CLIPPING_BONE_OUTSIDE_CLIP_HIERARCHY")
 
 
-def _write_portable_atlas(source, target, active["source"].parent):
-    """Keep atlas metadata beside the skeleton and point pages into ./images/."""
+def _write_portable_atlas(source, target, base_dir):
+    """Keep atlas metadata beside the exported skeleton and point pages into ./images/."""
     pages, _regions = _atlas_metadata(source)
     page_names = set(pages)
     lines = source.read_text(encoding="utf-8-sig", errors="replace").splitlines()
@@ -1061,8 +1061,8 @@ def _write_portable_atlas(source, target, active["source"].parent):
     for raw in lines:
         line = raw
         if raw and not raw[:1].isspace() and raw.strip() in page_names:
-            page = raw.strip().replace("\\", "/")
-            line = "images/" + Path(page).name
+            page = _resolve_atlas_page(source, raw.strip(), base_dir)
+            line = _project_asset_key(page, base_dir) if page else "images/" + Path(raw.strip()).name
         output.append(line)
     target.write_text("\n".join(output) + "\n", encoding="utf-8")
 
