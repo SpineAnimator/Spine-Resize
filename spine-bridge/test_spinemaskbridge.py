@@ -178,7 +178,8 @@ class NativeBridgeTests(unittest.TestCase):
         self.project.write_text(json.dumps(skeleton),encoding="utf-8")
         page=self.root/"images"/"TOTAL_WIN.png"
         page.write_bytes(PNG+b"packed-atlas-page")
-        (self.root/"images"/"TOTAL_WIN_1.png").write_bytes(PNG+b"second-packed-page")
+        (self.root/"images"/"variants").mkdir()
+        (self.root/"images"/"variants"/"TOTAL_WIN_1.png").write_bytes(PNG+b"second-packed-page")
         (self.root/"images"/"UNRELATED.png").write_bytes(PNG+b"unrelated-loose-image")
         atlas=self.root/"scene.atlas"
         atlas.write_text("""TOTAL_WIN.png
@@ -221,7 +222,7 @@ unrelated-region
         opened=host.open_project({})
         self.assertTrue(opened["open"])
         keys={item["key"] for item in opened["files"]}
-        self.assertTrue({"skeleton.json","images/scene.atlas","images/TOTAL_WIN.png","images/TOTAL_WIN_1.png"} <= keys,
+        self.assertTrue({"skeleton.json","images/scene.atlas","images/TOTAL_WIN.png","images/variants/TOTAL_WIN_1.png"} <= keys,
                         "the Bridge must transfer the atlas metadata and the packed page for the referenced region")
         self.assertNotIn("images/UNRELATED.png",keys,
                          "an unrelated atlas page must not be imported unless it belongs to a referenced atlas")
@@ -254,8 +255,8 @@ unrelated-region
                         "the packed page must be retained in the output images folder")
         self.assertIn("images/TOTAL_WIN.png",(folder/"scene.atlas").read_text(encoding="utf-8"),
                       "the portable atlas must reference its packaged page path")
-        self.assertIn("images/TOTAL_WIN_1.png",(folder/"scene.atlas").read_text(encoding="utf-8"))
-        self.assertTrue((folder/"images"/"TOTAL_WIN_1.png").is_file())
+        self.assertIn("images/variants/TOTAL_WIN_1.png",(folder/"scene.atlas").read_text(encoding="utf-8"))
+        self.assertTrue((folder/"images"/"variants"/"TOTAL_WIN_1.png").is_file())
         self.assertFalse((folder/"images"/"scene.atlas").exists())
         self.assertEqual(self.project.read_bytes(),original,
                          "atlas packaging must never mutate the original Spine source")
