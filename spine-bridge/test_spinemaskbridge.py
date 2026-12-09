@@ -699,7 +699,7 @@ class SpineResizeAdapterTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        opened = host.open_project({})
+        opened = host._load_project(self.project, "test_fixture")
         self.assertTrue(opened["open"])
         names = {item["key"] for item in opened["files"]}
         self.assertIn("skeleton.json", names)
