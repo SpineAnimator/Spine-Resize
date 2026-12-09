@@ -7,6 +7,7 @@ Native Messaging frames are unsigned 32-bit little-endian length + UTF-8 JSON.
 """
 import base64
 import hashlib
+import fnmatch
 import json
 import math
 import os
@@ -457,6 +458,121 @@ def open_project(_params):
     return _load_project(path, method)
 
 
+
+
+def _atlas_property(line):
+    match = re.match(r"^\s*([^:]+):\s*(.*?)\s*$", line)
+    return (match.group(1).strip().lower(), match.group(2)) if match else None
+
+
+def _atlas_matches_region(region_name, wanted):
+    normalized = str(region_name or "").replace("\\", "/").strip().casefold()
+    stem = Path(normalized).stem
+    for pattern in wanted:
+        if normalized == pattern or stem == pattern:
+            return True
+        if ("*" in pattern or "?" in pattern) and (
+            fnmatch.fnmatchcase(normalized, pattern) or fnmatch.fnmatchcase(stem, pattern)
+        ):
+            return True
+    return False
+
+
+def _relevant_atlas_pages(atlas_path, wanted):
+    try:
+        lines = atlas_path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        return set()
+    page_names = set()
+    page_name = None
+    page_properties = {"size", "format", "filter", "repeat", "pma", "scale"}
+    for index, raw in enumerate(lines):
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        if indent != 0 or _atlas_property(raw):
+            continue
+        following = ""
+        for candidate in lines[index + 1:]:
+            if candidate.strip():
+                following = candidate
+                break
+        next_indent = len(following) - len(following.lstrip())
+        next_prop = _atlas_property(following)
+        starts_page = page_name is None or (
+            next_indent == 0 and next_prop and next_prop[0] in page_properties
+        )
+        if starts_page:
+            page_name = stripped
+        elif page_name and _atlas_matches_region(stripped, wanted):
+            page_names.add(page_name)
+    return page_names
+
+
+def _find_atlas_dependencies(base_dir, roots, wanted):
+    base_real = base_dir.resolve()
+    atlas_paths = []
+    seen_atlases = set()
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for current, subdirs, filenames in os.walk(root):
+            depth = len(Path(current).relative_to(root).parts)
+            if depth > 2:
+                subdirs[:] = []
+                continue
+            subdirs[:] = [
+                name for name in subdirs
+                if not name.startswith(".") and name not in ("SpineMaskResults", "node_modules")
+            ]
+            for filename in sorted(filenames):
+                candidate = Path(current) / filename
+                if candidate.suffix.lower() != ".atlas":
+                    continue
+                try:
+                    real = candidate.resolve()
+                    if real in seen_atlases or not real.is_relative_to(base_real):
+                        continue
+                    if not candidate.is_file() or candidate.stat().st_size > MAX_PROJECT:
+                        continue
+                except OSError:
+                    continue
+                seen_atlases.add(real)
+                pages = _relevant_atlas_pages(candidate, wanted)
+                if pages:
+                    atlas_paths.append((candidate, pages))
+
+    dependencies = []
+    for atlas_path, page_names in atlas_paths:
+        resolved_pages = []
+        for page_name in sorted(page_names):
+            relative = Path(str(page_name).replace("\\", "/"))
+            if relative.is_absolute() or any(part in ("..", ".") for part in relative.parts):
+                raise ValueError("UNSAFE_ATLAS_PAGE_PATH")
+            candidates = [
+                atlas_path.parent / relative,
+                base_dir / "images" / relative,
+                base_dir / relative,
+            ]
+            page_path = None
+            for candidate in candidates:
+                try:
+                    real = candidate.resolve()
+                    if not real.is_relative_to(base_real):
+                        continue
+                    if candidate.is_file() and candidate.suffix.lower() in IMAGES:
+                        if candidate.stat().st_size <= MAX_PROJECT:
+                            page_path = candidate
+                            break
+                except OSError:
+                    continue
+            if page_path is None:
+                raise ValueError("ATLAS_PAGE_TEXTURE_NOT_FOUND")
+            resolved_pages.append(page_path)
+        dependencies.append((atlas_path, resolved_pages))
+    return dependencies
+
 def _load_project(path, method):
     global session, stage
     if path.stat().st_size > MAX_PROJECT:
@@ -481,8 +597,8 @@ def _load_project(path, method):
                     wanted.add(Path(referenced).stem.casefold())
         if not wanted:
             raise ValueError("NO_REGION_ATTACHMENTS_IN_OPEN_PROJECT")
-        # Read only textures actually referenced by the Spine skeleton.
-        # Unrelated NDA artwork in the same folder is never imported.
+        # Read referenced textures plus only atlas pages that contain a
+        # region used by this skeleton. Unrelated artwork remains local.
         candidates = []
         seen = set()
         roots = [base_dir / "images", base_dir]
@@ -517,13 +633,44 @@ def _load_project(path, method):
                     candidates.append(("images/" + relative, candidate))
         files = {"skeleton.json": json_path}
         distinct = set()
+        included_paths = set()
         for key, candidate in candidates:
             if candidate.name.casefold() in distinct:
                 # Distinct attachments sharing the same basename cannot be
                 # safely disambiguated by the current browser file picker.
                 continue
             distinct.add(candidate.name.casefold())
+            included_paths.add(candidate.resolve())
             files[key] = candidate
+
+        # Atlas page textures are included only when the atlas contains a
+        # region referenced by the active skeleton. No folder-wide image dump.
+        atlas_dependencies = _find_atlas_dependencies(base_dir, roots, wanted)
+        atlas_names = set()
+        for atlas_path, page_paths in atlas_dependencies:
+            atlas_name = atlas_path.name.casefold()
+            if atlas_name in atlas_names:
+                raise ValueError("ATLAS_FILE_NAME_AMBIGUOUS")
+            atlas_names.add(atlas_name)
+            atlas_relative = atlas_path.relative_to(base_dir).as_posix()
+            files["atlas/" + atlas_relative] = atlas_path
+            for page_path in page_paths:
+                real = page_path.resolve()
+                if real in included_paths:
+                    continue
+                if page_path.name.casefold() in distinct:
+                    raise ValueError("ATLAS_PAGE_TEXTURE_AMBIGUOUS")
+                try:
+                    images_root = (base_dir / "images").resolve()
+                    if real.is_relative_to(images_root):
+                        relative = real.relative_to(images_root).as_posix()
+                    else:
+                        relative = page_path.name
+                except (OSError, ValueError):
+                    relative = page_path.name
+                files["images/" + relative] = page_path
+                distinct.add(page_path.name.casefold())
+                included_paths.add(real)
         if len(files) <= 1:
             raise ValueError("NO_MATCHING_REGION_IMAGE_FOUND")
         if len(files) > MAX_FILES or sum(p.stat().st_size for p in files.values()) > 64 * 1024 * 1024:
@@ -1332,7 +1479,7 @@ def finish_resize_save(payload):
 
 def ping(_):
     system = platform.system()
-    capabilities = ["multi-slot-clipping", "weighted-clipping"]
+    capabilities = ["multi-slot-clipping", "weighted-clipping", "atlas-region-page-textures"]
     if system == "Darwin":
         capabilities.extend(["verified-editor-open", "originating-editor-open"])
     return {
