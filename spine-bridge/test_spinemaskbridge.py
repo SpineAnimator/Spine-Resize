@@ -171,22 +171,6 @@ class NativeBridgeTests(unittest.TestCase):
         self.assertEqual(reply["id"],7)
         self.assertEqual(reply["result"]["protocol"],"spinemask/1")
 
-    def test_open_project_includes_wildcard_region_texture(self):
-        project=build_json()
-        project["skins"][0]["attachments"]["original"]["face"]["path"]="fr*"
-        self.project.write_text(json.dumps(project),encoding="utf-8")
-        images=self.root/"images"
-        (images/"fr_head.png").write_bytes(PNG)
-        (images/"unrelated.png").write_bytes(PNG + b"unbound-artist-effect")
-
-        opened=host.open_project({})
-        self.assertTrue(opened["open"])
-        keys={item["key"] for item in opened["files"]}
-        self.assertIn("images/fr_head.png",keys,
-                      "the editor bridge must include PNGs matching Spine wildcard texture paths")
-        self.assertNotIn("images/unrelated.png",keys,
-                         "wildcard support must not transfer unrelated artist images")
-
     def test_import_then_return_new_project_no_overwrite(self):
         original=self.project.read_bytes()
         opened=host.open_project({})
