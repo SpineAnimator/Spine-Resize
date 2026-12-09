@@ -178,6 +178,8 @@ class NativeBridgeTests(unittest.TestCase):
         self.project.write_text(json.dumps(skeleton),encoding="utf-8")
         page=self.root/"images"/"TOTAL_WIN.png"
         page.write_bytes(PNG+b"packed-atlas-page")
+        (self.root/"images"/"TOTAL_WIN_1.png").write_bytes(PNG+b"second-packed-page")
+        (self.root/"images"/"UNRELATED.png").write_bytes(PNG+b"unrelated-loose-image")
         atlas=self.root/"scene.atlas"
         atlas.write_text("""TOTAL_WIN.png
 size: 1024, 1024
