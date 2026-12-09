@@ -726,5 +726,46 @@ class SpineResizeAdapterTests(unittest.TestCase):
         self.assertIn(b"fr\n", streamed["atlas/images/total win.atlas"])
 
 
+
+
+    def test_editor_is_launched_when_no_instance_is_running(self):
+        from subprocess import CompletedProcess
+
+        def fake_run(argv, **kwargs):
+            self.assertEqual(argv[:3], ["open", "-a", "/Applications/Spine.app"])
+            self.assertEqual(argv[-1], str(self.project.resolve()))
+            self.assertNotIn("-n", argv)
+            return CompletedProcess(argv, 0, "", "")
+
+        with (
+            patch.object(host.platform, "system", return_value="Darwin"),
+            patch.object(host, "spine_editor_instance_pids", side_effect=[[], ["4242"]]),
+            patch.object(host, "recent_editor_project", return_value=None),
+            patch.object(host, "wait_for_editor_open", return_value=True) as wait,
+            patch.object(host.subprocess, "run", side_effect=fake_run) as run,
+        ):
+            opened, route = host.verified_open_in_spine(self.project)
+
+        self.assertTrue(opened)
+        self.assertEqual(route, "launched_editor")
+        wait.assert_called_once_with(self.project.resolve(), seconds=20)
+        run.assert_called_once()
+
+    def test_editor_launch_is_not_reported_when_new_process_is_not_detected(self):
+        from subprocess import CompletedProcess
+
+        with (
+            patch.object(host.platform, "system", return_value="Darwin"),
+            patch.object(host, "spine_editor_instance_pids", side_effect=[[], []]),
+            patch.object(host, "recent_editor_project", return_value=None),
+            patch.object(host, "wait_for_editor_open", return_value=True),
+            patch.object(host.subprocess, "run", return_value=CompletedProcess([], 0, "", "")),
+        ):
+            opened, route = host.verified_open_in_spine(self.project)
+
+        self.assertFalse(opened)
+        self.assertEqual(route, "editor_launch_not_confirmed")
+
+
 if __name__=="__main__":
     unittest.main(verbosity=2)
