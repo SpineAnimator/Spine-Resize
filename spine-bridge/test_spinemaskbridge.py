@@ -325,6 +325,7 @@ unrelated
         self.assertEqual(mac["platform"],"Darwin")
         self.assertIn("multi-slot-clipping",mac["capabilities"])
         self.assertIn("weighted-clipping",mac["capabilities"])
+        self.assertIn("spine-atlas-region-assets",mac["capabilities"])
         self.assertIn("verified-editor-open",mac["capabilities"])
         self.assertIn("originating-editor-open",mac["capabilities"])
         with patch.object(host.platform,"system",return_value="Linux"):
@@ -332,6 +333,7 @@ unrelated
         self.assertEqual(linux["platform"],"Linux")
         self.assertIn("multi-slot-clipping",linux["capabilities"])
         self.assertIn("weighted-clipping",linux["capabilities"])
+        self.assertIn("spine-atlas-region-assets",linux["capabilities"])
         self.assertNotIn("verified-editor-open",linux["capabilities"])
         self.assertNotIn("originating-editor-open",linux["capabilities"])
         with patch.object(host.platform,"system",return_value="Windows"):
