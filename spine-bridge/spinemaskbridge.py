@@ -499,6 +499,7 @@ def _resolve_atlas_page(atlas_path, page_name, base_dir):
     candidates = (
         atlas_path.parent / relative,
         base_dir / relative,
+        base_dir / "images" / relative,
         base_dir / "images" / relative.name,
     )
     root = base_dir.resolve()
@@ -1051,7 +1052,7 @@ def validate_weighted_clip_bone_ancestry(project, clip_slot, info):
             raise ValueError("WEIGHTED_CLIPPING_BONE_OUTSIDE_CLIP_HIERARCHY")
 
 
-def _write_portable_atlas(source, target):
+def _write_portable_atlas(source, target, active["source"].parent):
     """Keep atlas metadata beside the skeleton and point pages into ./images/."""
     pages, _regions = _atlas_metadata(source)
     page_names = set(pages)
