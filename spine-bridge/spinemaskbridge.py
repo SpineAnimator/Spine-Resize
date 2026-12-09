@@ -981,35 +981,34 @@ def spine_editor_instance_pids():
 
 
 def verified_open_in_spine(project, editor_cli_path=None):
-    """Open a result in the one already-running Spine Editor and verify its PID.
+    """Open a generated project in Spine, launching the editor only when absent.
 
-    Desktop file handlers route the document to the existing application on
-    Windows and Linux; macOS uses Launch Services. Success requires the recent
-    project path to update and the original GUI PID to remain unchanged.
+    Keep an already-running single editor instance stable. If no GUI editor is
+    running, use the desktop file handler to launch the registered Spine app,
+    then require both a recent-project update and exactly one detected GUI PID.
     """
     project = Path(project).resolve()
-    if platform.system() not in ("Darwin", "Windows", "Linux"):
+    system = platform.system()
+    if system not in ("Darwin", "Windows", "Linux"):
         return False, "same_editor_open_not_supported_on_platform"
 
     try:
         before = spine_editor_instance_pids()
     except (OSError, subprocess.TimeoutExpired):
         return False, "originating_editor_process_unavailable"
-    if not before:
-        return False, "originating_editor_not_running"
-    if len(before) != 1:
+    if len(before) > 1:
         return False, "multiple_editors_manual_selection_required"
-    if recent_editor_project() == project:
+    launching = not before
+    if not launching and recent_editor_project() == project:
         return True, "already_open_in_originating_instance"
 
     try:
-        system = platform.system()
         if system == "Darwin":
             request = subprocess.run(
                 ["open", "-a", "/Applications/Spine.app", str(project)],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
             if request.returncode != 0:
-                return False, "existing_instance_open_request_failed"
+                return False, "editor_launch_request_failed" if launching else "existing_instance_open_request_failed"
         elif system == "Windows":
             os.startfile(str(project))
         else:
@@ -1024,16 +1023,20 @@ def verified_open_in_spine(project, editor_cli_path=None):
             request = subprocess.run(
                 command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
             if request.returncode != 0:
-                return False, "existing_instance_open_request_failed"
+                return False, "editor_launch_request_failed" if launching else "existing_instance_open_request_failed"
 
         if not wait_for_editor_open(project, seconds=20):
-            return False, "existing_instance_open_not_confirmed"
+            return False, "editor_launch_not_confirmed" if launching else "existing_instance_open_not_confirmed"
         after = spine_editor_instance_pids()
+        if launching:
+            if len(after) != 1:
+                return False, "editor_launch_not_confirmed"
+            return True, "launched_editor"
         if after != before:
             return False, "different_editor_instance_detected"
         return True, "originating_instance"
     except (OSError, subprocess.TimeoutExpired):
-        return False, "existing_instance_open_request_failed"
+        return False, "editor_launch_request_failed" if launching else "existing_instance_open_request_failed"
 
 
 def validate_clipping_vertices(project, clip):
