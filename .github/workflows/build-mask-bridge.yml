@@ -15,6 +15,6 @@ permissions:
 jobs:
   public-platform-build:
     name: Delegate Windows, macOS and Ubuntu jobs to sa-public-runner
-    uses: SpineAnimator/sa-public-runner/.github/workflows/build-mask-bridge.yml@2e8a04524c9fdd9f64dcb72d8df31bd99056b627
+    uses: SpineAnimator/sa-public-runner/.github/workflows/build-mask-bridge.yml@3097d58cb7ad352771a441c309c7d9e24c38f67c
     permissions:
       contents: write
