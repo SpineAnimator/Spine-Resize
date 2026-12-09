@@ -200,13 +200,29 @@ unrelated
   orig: 16, 16
   offset: 0, 0
   index: -1
+
+TOTAL_WIN_1.png
+size: 512, 512
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+
+unrelated-region
+  rotate: false
+  xy: 10, 10
+  size: 16, 16
+  orig: 16, 16
+  offset: 0, 0
+  index: -1
 """,encoding="utf-8")
 
         opened=host.open_project({})
         self.assertTrue(opened["open"])
         keys={item["key"] for item in opened["files"]}
-        self.assertTrue({"skeleton.json","images/scene.atlas","images/TOTAL_WIN.png"} <= keys,
+        self.assertTrue({"skeleton.json","images/scene.atlas","images/TOTAL_WIN.png","images/TOTAL_WIN_1.png"} <= keys,
                         "the Bridge must transfer the atlas metadata and the packed page for the referenced region")
+        self.assertNotIn("images/UNRELATED.png",keys,
+                         "an unrelated atlas page must not be imported unless it belongs to a referenced atlas")
         self.assertNotIn("images/face.png",keys,
                          "a stale standalone texture must not replace the packed atlas page")
         self.assertFalse(any("hotspot" in key for key in keys),
@@ -236,6 +252,8 @@ unrelated
                         "the packed page must be retained in the output images folder")
         self.assertIn("images/TOTAL_WIN.png",(folder/"scene.atlas").read_text(encoding="utf-8"),
                       "the portable atlas must reference its packaged page path")
+        self.assertIn("images/TOTAL_WIN_1.png",(folder/"scene.atlas").read_text(encoding="utf-8"))
+        self.assertTrue((folder/"images"/"TOTAL_WIN_1.png").is_file())
         self.assertFalse((folder/"images"/"scene.atlas").exists())
         self.assertEqual(self.project.read_bytes(),original,
                          "atlas packaging must never mutate the original Spine source")
