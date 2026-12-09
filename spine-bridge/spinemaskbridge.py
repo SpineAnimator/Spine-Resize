@@ -1121,7 +1121,7 @@ def commit_result(payload):
                 if source.suffix.lower() == ".atlas":
                     target = folder / source.name
                     if not target.exists():
-                        _write_portable_atlas(source, target)
+                        _write_portable_atlas(source, target, active["source"].parent)
                     continue
                 relative = Path(key).relative_to("images")
                 target = dest / relative
