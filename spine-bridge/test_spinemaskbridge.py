@@ -215,6 +215,31 @@ unrelated
         packet=host.read_chunk({"session":opened["session"],"key":atlas_item["key"],"offset":0})
         self.assertIn(b"editable/btn_again/fr",base64.b64decode(packet["base64"]))
 
+        original=self.project.read_bytes()
+        output_project=clip_json()
+        output_project["skins"][0]["attachments"]["original"]["face"]["path"] = \
+            "total win/editable/btn_again/fr"
+        output=json.dumps(output_project).encode("utf-8")
+        staged=host.begin_result({"session":opened["session"],"files":[
+            {"name":"mask.json","size":len(output)}
+        ]})
+        host.write_chunk({"stage":staged["stage"],"name":"mask.json","offset":0,
+                          "base64":base64.b64encode(output).decode("ascii")})
+        with patch.object(host,"editor_cli",return_value=None):
+            saved=host.commit_result({"session":opened["session"],"stage":staged["stage"],
+                                      "openEditor":True})
+        self.assertTrue(saved["saved"])
+        folder=Path(saved["location"])
+        self.assertTrue((folder/"scene.atlas").is_file(),
+                        "the atlas must sit beside the exported skeleton")
+        self.assertTrue((folder/"images"/"TOTAL_WIN.png").is_file(),
+                        "the packed page must be retained in the output images folder")
+        self.assertIn("images/TOTAL_WIN.png",(folder/"scene.atlas").read_text(encoding="utf-8"),
+                      "the portable atlas must reference its packaged page path")
+        self.assertFalse((folder/"images"/"scene.atlas").exists())
+        self.assertEqual(self.project.read_bytes(),original,
+                         "atlas packaging must never mutate the original Spine source")
+
     def test_import_then_return_new_project_no_overwrite(self):
         original=self.project.read_bytes()
         opened=host.open_project({})
