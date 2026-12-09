@@ -469,7 +469,7 @@ def _atlas_pages_for_wanted(atlas_path, wanted):
         line = raw.strip()
         if not line or raw[:1].isspace():
             continue
-        normalized = line.replace("\\\\", "/")
+        normalized = line.replace("\\", "/")
         if Path(normalized).suffix.lower() in IMAGES:
             pages.append(line)
             continue
@@ -488,7 +488,7 @@ def _project_asset_key(path, base_dir):
 
 
 def _resolve_atlas_page(atlas_path, page_name, base_dir):
-    relative = Path(page_name.replace("\\\\", "/"))
+    relative = Path(page_name.replace("\\", "/"))
     candidates = (
         atlas_path.parent / relative,
         base_dir / relative,
