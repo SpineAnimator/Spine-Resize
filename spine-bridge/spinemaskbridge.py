@@ -470,7 +470,7 @@ def _atlas_metadata(atlas_path):
         line = raw.strip()
         if not line or raw[:1].isspace():
             continue
-        normalized = line.replace("\\\\", "/")
+        normalized = line.replace("\\", "/")
         if Path(normalized).suffix.lower() in IMAGES:
             current_page = line
             pages.append(line)
@@ -1060,10 +1060,10 @@ def _write_portable_atlas(source, target):
     for raw in lines:
         line = raw
         if raw and not raw[:1].isspace() and raw.strip() in page_names:
-            page = raw.strip().replace("\\\\", "/")
+            page = raw.strip().replace("\\", "/")
             line = "images/" + Path(page).name
         output.append(line)
-    target.write_text("\\n".join(output) + "\\n", encoding="utf-8")
+    target.write_text("\n".join(output) + "\n", encoding="utf-8")
 
 
 def commit_result(payload):
