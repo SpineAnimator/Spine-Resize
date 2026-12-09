@@ -457,6 +457,25 @@ def open_project(_params):
     return _load_project(path, method)
 
 
+def _matches_region_texture(stem, patterns):
+    """Match an exported texture stem against Spine exact or * / ? paths."""
+    candidate = str(stem).casefold()
+    for value in patterns:
+        pattern = str(value).casefold()
+        if "*" not in pattern and "?" not in pattern:
+            if candidate == pattern:
+                return True
+            continue
+        expression = "".join(
+            ".*" if character == "*" else
+            "." if character == "?" else re.escape(character)
+            for character in pattern
+        )
+        if re.fullmatch(expression, candidate):
+            return True
+    return False
+
+
 def _load_project(path, method):
     global session, stage
     if path.stat().st_size > MAX_PROJECT:
@@ -500,7 +519,7 @@ def _load_project(path, method):
                     candidate = Path(current) / filename
                     if candidate.suffix.lower() not in IMAGES:
                         continue
-                    if candidate.stem.casefold() not in wanted:
+                    if not _matches_region_texture(candidate.stem, wanted):
                         continue
                     try:
                         if not candidate.is_file() or candidate.stat().st_size > MAX_PROJECT:
