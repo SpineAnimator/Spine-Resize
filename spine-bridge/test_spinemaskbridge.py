@@ -171,6 +171,50 @@ class NativeBridgeTests(unittest.TestCase):
         self.assertEqual(reply["id"],7)
         self.assertEqual(reply["result"]["protocol"],"spinemask/1")
 
+    def test_import_includes_spine_atlas_metadata_and_packed_page_for_region_path(self):
+        skeleton=build_json()
+        skeleton["skins"][0]["attachments"]["original"]["face"]["path"] = \
+            "total win/editable/btn_again/fr"
+        self.project.write_text(json.dumps(skeleton),encoding="utf-8")
+        page=self.root/"images"/"TOTAL_WIN.png"
+        page.write_bytes(PNG+b"packed-atlas-page")
+        atlas=self.root/"scene.atlas"
+        atlas.write_text("""TOTAL_WIN.png
+size: 1024, 1024
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+
+editable/btn_again/fr
+  rotate: false
+  xy: 120, 240
+  size: 64, 32
+  orig: 80, 48
+  offset: 8, 6
+  index: -1
+
+unrelated
+  rotate: false
+  xy: 200, 200
+  size: 16, 16
+  orig: 16, 16
+  offset: 0, 0
+  index: -1
+""",encoding="utf-8")
+
+        opened=host.open_project({})
+        self.assertTrue(opened["open"])
+        keys={item["key"] for item in opened["files"]}
+        self.assertTrue({"skeleton.json","images/scene.atlas","images/TOTAL_WIN.png"} <= keys,
+                        "the Bridge must transfer the atlas metadata and the packed page for the referenced region")
+        self.assertNotIn("images/face.png",keys,
+                         "a stale standalone texture must not replace the packed atlas page")
+        self.assertFalse(any("hotspot" in key for key in keys),
+                         "unreferenced NDA artwork must remain excluded")
+        atlas_item=next(item for item in opened["files"] if item["key"]=="images/scene.atlas")
+        packet=host.read_chunk({"session":opened["session"],"key":atlas_item["key"],"offset":0})
+        self.assertIn(b"editable/btn_again/fr",base64.b64decode(packet["base64"]))
+
     def test_import_then_return_new_project_no_overwrite(self):
         original=self.project.read_bytes()
         opened=host.open_project({})
