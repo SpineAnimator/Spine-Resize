@@ -204,7 +204,7 @@ unrelated
   offset: 0, 0
   index: -1
 
-TOTAL_WIN_1.png
+variants/TOTAL_WIN_1.png
 size: 512, 512
 format: RGBA8888
 filter: Linear,Linear
