@@ -1,0 +1,114 @@
+name: One-time macOS Bridge Release repack from verified Universal 2 build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/repackage-macos-bridge-once.yml
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  repack-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the exact current Bridge sources
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require exact runtime source parity with the successful macOS build
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r expected path; do
+            actual="$(git rev-parse "HEAD:$path")"
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::Runtime file changed since the verified macOS app build: $path"
+              echo "expected=$expected actual=$actual"
+              exit 1
+            fi
+            echo "MACOS_APP_RUNTIME_SOURCE_MATCH $path $actual"
+          done <<'EOF'
+          bcf2d3bbe31f350a807e4f3e5afdf8d4b59d4520 spine-bridge/launch_spinemask_portable.py
+          950b65215fd08814ca9f50d456253926f342a28f spine-bridge/spinemaskbridge.py
+          ccfec4fb0a709f2f462997ad04a0534244d1a29b spine-bridge/install_spinemask_host.py
+          51c3d5fbda0bd6ebbb88905b6f30e65322c922d9 spine-bridge/manifest.json
+          c698ebf2e38fefe543916257b306b9a55a1d83a7 spine-bridge/background.js
+          241a50a57b99e3aaf37461652bf3d9dd3bb24209 spine-bridge/content.js
+          31bf99b6ce2ad0da62627254296c4dfeec10694c spine-bridge/mask-content.js
+          079607523e34e3a4e958c6ae686dc7cff25a46cb spine-bridge/popup.html
+          34da4766b04c9a5b52d1520c0528c5d478ffe11a spine-bridge/popup.js
+          a242b2d098d9d15d7f5077829fcce9febb1e8c21 spine-bridge/icon_16.png
+          763540e786fd284bb7f165df7dd8a7ae9480ecdb spine-bridge/icon_48.png
+          ae1806c631e557b3cb08b69f8d382edbfc75cb62 spine-bridge/icon_128.png
+          EOF
+          echo "VERIFIED_MACOS_UNIVERSAL2_RUNTIME_SOURCE_PARITY_PASS" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download the previously verified macOS build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: spinemaskbridge-macos
+          path: macos-host
+          run-id: 48430644935
+          github-token: ${{ github.token }}
+
+      - name: Verify Mach-O payload and create root-app one-click archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="macos-host/SpineMaskInstaller.app"
+          APP_EXEC="$APP/Contents/MacOS/SpineMaskInstaller"
+          test -s "$APP_EXEC"
+          test -s "macos-host/spinemaskbridge"
+          chmod 755 "$APP_EXEC" "macos-host/spinemaskbridge"
+          find "$APP" -type f -name "spinemaskbridge" -exec chmod 755 {} +
+          file "$APP_EXEC" | grep -q 'Mach-O universal binary'
+          file "macos-host/spinemaskbridge" | grep -q 'Mach-O universal binary'
+          file "$APP_EXEC" | grep -q 'arm64'
+          file "$APP_EXEC" | grep -q 'x86_64'
+
+          mkdir -p dist/platform-macos
+          cp -R "$APP" dist/platform-macos/
+          cp spine-bridge/INSTALL.command dist/platform-macos/INSTALL.command
+          chmod 755 dist/platform-macos/INSTALL.command
+          cat > dist/platform-macos/README.txt <<'EOF'
+          SPINE MASK + RESIZE — macOS ONE-CLICK SETUP
+
+          1. Extract this ZIP.
+          2. Double-click SpineMaskInstaller.app.
+          3. The app automatically configures the local Bridge/agent, registers
+             the Native Messaging host, loads the browser extension in an isolated
+             Chrome for Testing profile, and opens the Spine tools.
+
+          Do not install a Chrome extension or a separate agent manually.
+          No terminal commands or Chrome Developer Mode are required.
+
+          Keep an internet connection during first setup. macOS may display its
+          standard security confirmation for an unsigned community build.
+          EOF
+
+          (cd dist/platform-macos && zip -q -X -y -r ../Spine-Mask-Bridge-macOS.zip .)
+          unzip -tq dist/Spine-Mask-Bridge-macOS.zip
+          zipinfo -1 dist/Spine-Mask-Bridge-macOS.zip | grep -Fxq 'SpineMaskInstaller.app/Contents/MacOS/SpineMaskInstaller'
+          zipinfo -1 dist/Spine-Mask-Bridge-macOS.zip | grep -Fxq 'INSTALL.command'
+          if zipinfo -1 dist/Spine-Mask-Bridge-macOS.zip | grep -q '^macos/'; then
+            echo "::error::The application must be at the ZIP root"
+            exit 1
+          fi
+          zipinfo -l dist/Spine-Mask-Bridge-macOS.zip | awk '$NF == "INSTALL.command" && $1 ~ /^-rwx/ { found=1 } END { exit !found }'
+          zipinfo -l dist/Spine-Mask-Bridge-macOS.zip | awk '$NF ~ /SpineMaskInstaller.app\/Contents\/MacOS\/SpineMaskInstaller$/ && $1 ~ /^-rwx/ { found=1 } END { exit !found }'
+          zipinfo -l dist/Spine-Mask-Bridge-macOS.zip | awk '$NF ~ /SpineMaskInstaller.app\/.*spinemaskbridge$/ && $1 ~ /^-rwx/ { found=1 } END { exit !found }'
+          sha256sum dist/Spine-Mask-Bridge-macOS.zip
+          echo "SPINE_MASK_MACOS_ROOT_APP_ARCHIVE_PASS" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Replace the macOS asset in the existing Bridge release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload spine-mask-bridge-v1 dist/Spine-Mask-Bridge-macOS.zip --repo "$GITHUB_REPOSITORY" --clobber
+          echo "MACOS_ONE_CLICK_BRIDGE_RELEASE_UPDATED https://github.com/$GITHUB_REPOSITORY/releases/tag/spine-mask-bridge-v1" >> "$GITHUB_STEP_SUMMARY"
