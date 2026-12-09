@@ -17,7 +17,7 @@ The [complete Bridge ZIP](https://github.com/SpineAnimator/Spine-Resize/releases
 ## Editor project access
 
 - The Bridge discovers the saved project currently open in Spine Editor using the editor process and recent-project settings.
-- It reads the .spine file in bounded chunks and exports only skeleton-referenced image files.
+- It reads the .spine file in bounded chunks and exports skeleton-referenced standalone images. When an attachment points to a packed atlas region, it also transfers the matching `.atlas` metadata and all page images referenced by that atlas; unrelated loose artwork and unrelated atlas files remain excluded.
 - It does not read arbitrary paths, unrelated files in the user's home folder, or unsaved in-memory editor state.
 - Spine Resize saves the complete resized ZIP bundle in **SpineResizeResults/**; the source project is never overwritten.
 
