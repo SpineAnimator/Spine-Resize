@@ -7,10 +7,10 @@ The same Native Messaging host powers both **Spine Resize** and **Spine Mask Too
 Download the installer for your operating system:
 
 - **Windows:** [Spine-Mask-Bridge-Windows.exe](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-Windows.exe) — double-click the downloaded EXE.
-- **macOS:** [Spine-Mask-Bridge-macOS.zip](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-macOS.zip) — extract it, then double-click **INSTALL.command**.
+- **macOS:** [Spine-Mask-Bridge-macOS.zip](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-macOS.zip) — extract it, then double-click **SpineMaskInstaller.app**.
 - **Linux:** [Spine-Mask-Bridge-Linux.tar.gz](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-Linux.tar.gz) — extract it, then double-click **INSTALL.desktop**.
 
-Keep an internet connection during first setup. The installer downloads Chrome for Testing, registers the Native Messaging host, loads the extension into a dedicated browser profile and opens the site. No Python installation, terminal commands, extension developer mode or manual manifest editing is required. The installer does not modify the user's normal Chrome profile.
+Keep an internet connection during first setup. Double-clicking the single installer app automatically configures the Native Messaging host (local Bridge/agent), loads the Chrome extension into a dedicated browser profile, downloads Chrome for Testing if needed and opens the tools. **Users do not install a browser extension or agent separately.** No Python installation, terminal commands, Chrome Developer Mode or manual manifest editing is required. The installer does not modify the user's normal Chrome profile.
 
 For advanced/manual setup, the [complete Bridge ZIP](https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Resize-Bridge.zip) remains available.
 

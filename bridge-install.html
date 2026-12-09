@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111111">
+  <title>Install Spine Mask + Resize Bridge</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #101010; color: #f4f4f4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 28px 18px; }
+    main { width: min(100%, 640px); padding: 32px; border: 1px solid #303030; border-radius: 18px; background: #171717; box-shadow: 0 18px 60px #0008; }
+    .eyebrow { color: #aaa; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 10px 0 12px; font-size: clamp(28px, 5vw, 40px); line-height: 1.08; }
+    p { color: #c7c7c7; line-height: 1.6; }
+    .download { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; margin: 16px 0 8px; padding: 0 22px; border-radius: 10px; background: #f2f2f2; color: #111; font-weight: 700; text-decoration: none; }
+    .download:hover { background: #fff; }
+    .steps { margin: 20px 0 0; padding: 18px 20px; border-radius: 12px; background: #202020; }
+    .steps strong { color: #fff; }
+    .notice { font-size: 13px; color: #a9a9a9; }
+    details { margin-top: 22px; border-top: 1px solid #333; padding-top: 16px; }
+    summary { cursor: pointer; color: #ddd; }
+    ul { padding-left: 20px; line-height: 1.9; }
+    a { color: #cfcfcf; }
+    .unsupported { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="eyebrow">Desktop setup</div>
+    <h1>Spine Mask + Resize Bridge</h1>
+    <p>The installer configures the local Spine Bridge and browser extension automatically. <strong>You do not install a Chrome extension or agent separately</strong>, and you do not need Chrome Developer Mode or terminal commands.</p>
+    <a class="download" id="download" href="https://github.com/SpineAnimator/Spine-Resize/releases/tag/spine-mask-bridge-v1">Download installer</a>
+    <p id="next-step" class="steps"><strong>After download:</strong> Follow the one-step instructions included for your operating system.</p>
+    <p class="notice">Keep an internet connection during first setup. The installer downloads the isolated Chrome for Testing browser when needed and leaves your normal Chrome profile unchanged.</p>
+    <p class="notice unsupported" id="unsupported">This installer is for desktop operating systems. Open this page on your Mac, Windows PC or Linux computer.</p>
+    <details>
+      <summary>Download for another operating system</summary>
+      <ul>
+        <li><a href="https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-macOS.zip">macOS — one-click app ZIP</a></li>
+        <li><a href="https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-Windows.exe">Windows — one-click installer</a></li>
+        <li><a href="https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-Linux.tar.gz">Linux — one-click installer archive</a></li>
+      </ul>
+    </details>
+  </main>
+  <script>
+    (function () {
+      const platform = (navigator.userAgentData && navigator.userAgentData.platform) ||
+        navigator.platform || navigator.userAgent || "";
+      const value = String(platform).toLowerCase();
+      const download = document.getElementById("download");
+      const instructions = document.getElementById("next-step");
+      const unsupported = document.getElementById("unsupported");
+      if (/mac|darwin/.test(value)) {
+        download.href = "https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-macOS.zip";
+        download.textContent = "Download macOS installer";
+        instructions.innerHTML = "<strong>After download:</strong> Extract the ZIP and double-click <strong>SpineMaskInstaller.app</strong>. It installs and launches everything automatically.";
+      } else if (/win/.test(value)) {
+        download.href = "https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-Windows.exe";
+        download.textContent = "Download Windows installer";
+        instructions.innerHTML = "<strong>After download:</strong> Double-click the downloaded EXE and follow the operating-system confirmation.";
+      } else if (/linux|x11|ubuntu|fedora/.test(value)) {
+        download.href = "https://github.com/SpineAnimator/Spine-Resize/releases/download/spine-mask-bridge-v1/Spine-Mask-Bridge-Linux.tar.gz";
+        download.textContent = "Download Linux installer";
+        instructions.innerHTML = "<strong>After download:</strong> Extract the archive and launch <strong>INSTALL.desktop</strong>. The bundled installer configures the Bridge and browser automatically.";
+      } else {
+        download.href = "https://github.com/SpineAnimator/Spine-Resize/releases/tag/spine-mask-bridge-v1";
+        download.textContent = "View desktop installers";
+        unsupported.style.display = "block";
+        instructions.textContent = "Choose the installer for your desktop operating system.";
+      }
+    })();
+  </script>
+</body>
+</html>
