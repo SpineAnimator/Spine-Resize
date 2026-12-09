@@ -457,29 +457,36 @@ def open_project(_params):
     return _load_project(path, method)
 
 
-def _atlas_pages_for_wanted(atlas_path, wanted):
-    """Return every page in an atlas only when it contains a referenced region."""
+def _atlas_metadata(atlas_path):
+    """Return page headers and region leaf names from a text Spine atlas."""
     try:
         lines = atlas_path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
     except OSError:
-        return []
+        return [], []
     pages = []
-    matched = False
+    regions = []
+    current_page = None
     for raw in lines:
         line = raw.strip()
         if not line or raw[:1].isspace():
             continue
-        normalized = line.replace("\\", "/")
+        normalized = line.replace("\\\\", "/")
         if Path(normalized).suffix.lower() in IMAGES:
+            current_page = line
             pages.append(line)
             continue
         # Page metadata is unindented in some Spine atlas versions; region
         # properties are indented. Metadata lines contain a key/value colon.
-        if ":" in line:
+        if ":" in line or current_page is None:
             continue
-        if Path(normalized).stem.casefold() in wanted:
-            matched = True
-    return pages if matched else []
+        regions.append(Path(normalized).stem.casefold())
+    return pages, regions
+
+
+def _atlas_pages_for_wanted(atlas_path, wanted):
+    """Return every page in an atlas only when it contains a referenced region."""
+    pages, regions = _atlas_metadata(atlas_path)
+    return pages if any(region in wanted for region in regions) else []
 
 
 def _project_asset_key(path, base_dir):
@@ -1044,6 +1051,21 @@ def validate_weighted_clip_bone_ancestry(project, clip_slot, info):
             raise ValueError("WEIGHTED_CLIPPING_BONE_OUTSIDE_CLIP_HIERARCHY")
 
 
+def _write_portable_atlas(source, target):
+    """Keep atlas metadata beside the skeleton and point pages into ./images/."""
+    pages, _regions = _atlas_metadata(source)
+    page_names = set(pages)
+    lines = source.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    output = []
+    for raw in lines:
+        line = raw
+        if raw and not raw[:1].isspace() and raw.strip() in page_names:
+            page = raw.strip().replace("\\\\", "/")
+            line = "images/" + Path(page).name
+        output.append(line)
+    target.write_text("\\n".join(output) + "\\n", encoding="utf-8")
+
+
 def commit_result(payload):
     global stage
     active = checked_session(payload)
@@ -1095,6 +1117,11 @@ def commit_result(payload):
         retained = copy_local_project_assets(active["source"], dest)
         for key, source in active["files"].items():
             if key.startswith("images/"):
+                if source.suffix.lower() == ".atlas":
+                    target = folder / source.name
+                    if not target.exists():
+                        _write_portable_atlas(source, target)
+                    continue
                 relative = Path(key).relative_to("images")
                 target = dest / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
