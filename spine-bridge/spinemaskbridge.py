@@ -457,6 +457,56 @@ def open_project(_params):
     return _load_project(path, method)
 
 
+def _atlas_pages_for_wanted(atlas_path, wanted):
+    """Return every page in an atlas only when it contains a referenced region."""
+    try:
+        lines = atlas_path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        return []
+    pages = []
+    matched = False
+    for raw in lines:
+        line = raw.strip()
+        if not line or raw[:1].isspace():
+            continue
+        normalized = line.replace("\\\\", "/")
+        if Path(normalized).suffix.lower() in IMAGES:
+            pages.append(line)
+            continue
+        # Page metadata is unindented in some Spine atlas versions; region
+        # properties are indented. Metadata lines contain a key/value colon.
+        if ":" in line:
+            continue
+        if Path(normalized).stem.casefold() in wanted:
+            matched = True
+    return pages if matched else []
+
+
+def _project_asset_key(path, base_dir):
+    relative = path.relative_to(base_dir).as_posix()
+    return relative if relative.startswith("images/") else "images/" + relative
+
+
+def _resolve_atlas_page(atlas_path, page_name, base_dir):
+    relative = Path(page_name.replace("\\\\", "/"))
+    candidates = (
+        atlas_path.parent / relative,
+        base_dir / relative,
+        base_dir / "images" / relative.name,
+    )
+    root = base_dir.resolve()
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve(strict=True)
+            if (resolved.is_file() and resolved.suffix.lower() in IMAGES
+                    and resolved.is_relative_to(root)
+                    and resolved.stat().st_size <= MAX_PROJECT):
+                return resolved
+        except (OSError, RuntimeError):
+            continue
+    return None
+
+
 def _load_project(path, method):
     global session, stage
     if path.stat().st_size > MAX_PROJECT:
@@ -481,11 +531,15 @@ def _load_project(path, method):
                     wanted.add(Path(referenced).stem.casefold())
         if not wanted:
             raise ValueError("NO_REGION_ATTACHMENTS_IN_OPEN_PROJECT")
-        # Read only textures actually referenced by the Spine skeleton.
-        # Unrelated NDA artwork in the same folder is never imported.
+        # Read standalone textures whose basenames are referenced by the
+        # skeleton, plus atlas metadata and every packed page for an atlas
+        # containing one of the referenced region names. Unrelated loose NDA
+        # artwork remains excluded from the browser manifest.
         candidates = []
         seen = set()
         roots = [base_dir / "images", base_dir]
+        atlas_assets = []
+        atlas_seen = set()
         for root in roots:
             if not root.is_dir():
                 continue
@@ -498,15 +552,24 @@ def _load_project(path, method):
                              and x not in ("SpineMaskResults", "node_modules")]
                 for filename in sorted(filenames):
                     candidate = Path(current) / filename
-                    if candidate.suffix.lower() not in IMAGES:
+                    try:
+                        real = candidate.resolve()
+                        if not real.is_relative_to(base_dir.resolve()):
+                            continue
+                    except (OSError, RuntimeError):
                         continue
-                    if candidate.stem.casefold() not in wanted:
+                    if candidate.suffix.lower() == ".atlas":
+                        if real in atlas_seen or not candidate.is_file() or candidate.stat().st_size > MAX_PROJECT:
+                            continue
+                        pages = _atlas_pages_for_wanted(candidate, wanted)
+                        if pages:
+                            atlas_seen.add(real)
+                            atlas_assets.append((real, pages))
+                        continue
+                    if candidate.suffix.lower() not in IMAGES or candidate.stem.casefold() not in wanted:
                         continue
                     try:
-                        if not candidate.is_file() or candidate.stat().st_size > MAX_PROJECT:
-                            continue
-                        real = candidate.resolve()
-                        if real in seen or not real.is_relative_to(base_dir.resolve()):
+                        if not candidate.is_file() or candidate.stat().st_size > MAX_PROJECT or real in seen:
                             continue
                     except OSError:
                         continue
@@ -514,8 +577,27 @@ def _load_project(path, method):
                     relative = candidate.relative_to(root).as_posix()
                     if any(part in ("..", ".") for part in Path(relative).parts):
                         continue
-                    candidates.append(("images/" + relative, candidate))
+                    candidates.append(("images/" + relative, real))
+
+        # An atlas file can reference several pages. Include every page in a
+        # relevant atlas so Spine's atlas loader never encounters a missing
+        # page, while keeping unrelated atlas files out of the session.
+        for atlas_path, page_names in atlas_assets:
+            for page_name in page_names:
+                page = _resolve_atlas_page(atlas_path, page_name, base_dir)
+                if page is None or page in seen:
+                    continue
+                seen.add(page)
+                candidates.append((_project_asset_key(page, base_dir), page))
+
         files = {"skeleton.json": json_path}
+        distinct_atlas_names = set()
+        for atlas_path, _page_names in atlas_assets:
+            name = atlas_path.name.casefold()
+            if name in distinct_atlas_names:
+                continue
+            distinct_atlas_names.add(name)
+            files[_project_asset_key(atlas_path, base_dir)] = atlas_path
         distinct = set()
         for key, candidate in candidates:
             if candidate.name.casefold() in distinct:
