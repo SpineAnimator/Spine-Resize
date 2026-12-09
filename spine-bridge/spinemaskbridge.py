@@ -1414,7 +1414,7 @@ def finish_resize_save(payload):
 
 def ping(_):
     system = platform.system()
-    capabilities = ["multi-slot-clipping", "weighted-clipping"]
+    capabilities = ["multi-slot-clipping", "weighted-clipping", "spine-atlas-region-assets"]
     if system == "Darwin":
         capabilities.extend(["verified-editor-open", "originating-editor-open"])
     return {
